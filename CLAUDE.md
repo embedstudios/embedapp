@@ -89,13 +89,14 @@ deliverables, files, team, chat replies, client access and invoices.
   `https://embed.design/file/<name>?p=<path>&t=<token>`, which the admin
   server passes through from Storage, so people never see the storage
   address. Previews and thumbnails still use the signed link directly.
-- **The studio is "Embed" to a client:** on to-dos (who added it, who
-  commented), Files and the Overview's updates and latest files, anything
-  from the studio side reads "Embed", never the team member's name (the
-  studio asked, Dec 2026). Only the display changes; the real name stays in
-  the data and the admin and team portal still show it. Messages keep the
-  person's name (the studio picks who replies there), and so does the
-  timesheet.
+- **Who the client sees on the studio's side:** "Embed" for anything added
+  from the admin, and the person's own name for anything added from the team
+  portal (the studio's rule, Dec 2026). The admin now stores the name
+  "Embed" on what it adds and the team portal stores the member's name, so
+  the portal just shows the stored name through `studioName()`
+  (lib/retainer.ts), which also reads older admin rows written under the
+  project lead's name as "Embed". Messages keep the name picked in the
+  admin's "Reply as", and the timesheet keeps the person.
 - **Overview, Latest updates:** not the raw activity log. One line per to-do
   saying where it stands, with its real dates ("Started 27 Nov | Done 28
   Nov", from `created_at` and `done_at`, so a backdated to-do reads right),

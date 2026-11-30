@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { useApp } from '@/components/AppProvider';
 import { Meta, Pill } from '@/components/ui';
 import { PHASE_NAMES, PHASES } from '@/lib/data';
-import { dur, hasPhases, hours, istToday, isRetainer, logged, monthOf, needsYou } from '@/lib/retainer';
+import { dur, hasPhases, hours, istToday, isRetainer, logged, monthOf, needsYou, studioName } from '@/lib/retainer';
 import { amountIn, dayMonth, dueIn, fmtIn, greeting, invoiceIn, invoiceOwn, money, weekday, weekLabel } from '@/lib/format';
 
 /** Eased count-up to a number, replayed when it changes. */
@@ -98,9 +98,6 @@ export default function Overview() {
     retainer ? (openTodos.length ? plural(openTodos.length, 'to-do') + (openTodos.length === 1 ? ' is' : ' are') + ' in progress' : 'No to-dos are open') + (used ? ', and ' + dur(used) + (used >= 120 ? ' are' : ' is') + ' logged this month.' : '.') : '',
     phased && !proposal ? 'You are in ' + PHASE_NAMES[p.currentPhase] + ', phase ' + (curIdx + 1) + ' of 5.' : '',
   ].filter(Boolean).join(' ');
-  /* Updates don't say which side made them, so anyone on the Embed team (or the
-     lead) reads as "Embed", like everywhere else a client sees the studio. */
-  const studio = new Set([p.leadName, ...d.team.map(t => t.name), 'Embed'].filter(Boolean).flatMap(n => [n.trim().toLowerCase(), n.trim().toLowerCase().split(/\s+/)[0]]));
   const dateLine = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   /* Latest updates: one line per to-do saying where it stands and its real
      dates (added, done), not every step it went through, plus the updates
@@ -120,11 +117,11 @@ export default function Overview() {
     }),
     ...d.activity.filter(e => !stepLog.test(e.body)).map(e => ({
       key: 'a' + e.id, at: e.createdAt, href: '', title: e.body,
-      parts: [e.actorName === profile?.fullName ? 'You' : studio.has(e.actorName.trim().toLowerCase()) ? 'Embed' : e.actorName, weekday(e.createdAt) + ' ' + dayMonth(e.createdAt)],
+      parts: [e.actorName === profile?.fullName ? 'You' : studioName(e.actorName, p.leadName), weekday(e.createdAt) + ' ' + dayMonth(e.createdAt)],
     })),
   ].sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 8);
   const recent = [
-    ...d.uploads.slice(0, 4).map(u => ({ key: u.id, name: u.name, sub: 'Added by ' + (!u.fromClient ? 'Embed' : u.authorId === profile?.id ? 'you' : u.authorName || 'your team'), ext: (u.name.match(/\.([a-z0-9]{1,5})$/i)?.[1] || 'file').toUpperCase() })),
+    ...d.uploads.slice(0, 4).map(u => ({ key: u.id, name: u.name, sub: 'Added by ' + (!u.fromClient ? studioName(u.authorName, p.leadName) : u.authorId === profile?.id ? 'you' : u.authorName || 'your team'), ext: (u.name.match(/\.([a-z0-9]{1,5})$/i)?.[1] || 'file').toUpperCase() })),
     ...d.files.slice(-3).reverse().map(f => ({ key: f.id, name: f.name, sub: f.meta || 'Shared by Embed', ext: f.ext || 'LINK' })),
   ].slice(0, 4);
 

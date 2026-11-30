@@ -18,3 +18,12 @@ export const logged = (time: TimeEntry[], ym: string, billableOnly = true) =>
 
 export const TODO_LABEL: Record<Todo['status'], string> = { open: 'Open', progress: 'In progress', review: 'Ready for you', done: 'Done' };
 export const needsYou = (t: Todo) => t.status === 'review';
+
+/** The name a client sees on something from the studio side. What the admin
+    adds is stored as "Embed"; what someone adds in the team portal carries
+    their own name, and that is shown. Older rows the admin wrote under the
+    project lead's name read "Embed" too. */
+export const studioName = (name: string | null | undefined, lead?: string | null) => {
+  const n = (name || '').trim();
+  return !n || n.toLowerCase() === 'embed' || (!!lead && n.toLowerCase() === lead.trim().toLowerCase()) ? 'Embed' : n;
+};
