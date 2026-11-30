@@ -342,7 +342,9 @@ a.linked { color: var(--mint); text-decoration: underline; text-underline-offset
 .callout { background: var(--mintsoft); border-radius: var(--r); padding: 16px 18px; }
 .callout strong { color: var(--mint); font-weight: 600; }
 .seg-wide { align-self: flex-start; max-width: 100%; overflow-x: auto; }
-.seg-wide button { min-width: 0; padding: 0 14px; white-space: nowrap; }
+.seg-wide button { min-width: 0; padding: 0 14px; white-space: nowrap; flex: none; }
+.seg-wide { scrollbar-width: none; }
+.seg-wide::-webkit-scrollbar { display: none; }
 .seg button:disabled { opacity: .35; cursor: not-allowed; }
 .stat .bar { margin-top: 6px; }
 .cols > *, .split > * { min-width: 0; }
@@ -394,3 +396,12 @@ a.linked { color: var(--mint); text-decoration: underline; text-underline-offset
 .file-chip:hover, .file-img:hover { border-color: var(--mint); }
 @media (max-width: 480px) { .file-img { width: 120px; height: 92px; } .icon-btn { width: 40px; height: 40px; } }
 .attach-list .grow { flex: 1; min-width: 0; }
+
+/* the Files page: one row per file */
+.file-row { align-items: center; cursor: default; }
+.file-row .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.file-row .grow a { color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.file-row .grow a:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.file-row small a { color: var(--mint); text-decoration: underline; text-underline-offset: 3px; }
+.file-thumb { flex: none; width: 40px; height: 40px; border-radius: 8px; object-fit: cover; background: var(--sf2); }
+@media (max-width: 480px) { .file-row { flex-wrap: wrap; } .file-row .grow { flex: 1 1 60%; } }

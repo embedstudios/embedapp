@@ -54,7 +54,10 @@ export type Audit = {
   reportUrl: string; createdAt: string; readyAt: string | null;
 };
 export type Message = { id: string; authorId: string | null; authorName: string; fromClient: boolean; body: string; createdAt: string };
+/** A file somebody added to the project itself (the Files page), in the `todo-files` bucket. */
+export type Upload = { id: string; path: string; name: string; mime: string; size: number; authorId: string | null; authorName: string; fromClient: boolean; createdAt: string };
 export type Detail = {
+  uploads: Upload[];
   project: Project; phases: Phase[]; deliverables: Deliverable[]; files: ProjectFile[]; team: TeamMember[];
   approvals: Approval[]; requests: ScopeRequest[]; invoices: Invoice[]; activity: Activity[];
   todos: Todo[]; time: TimeEntry[]; audits: Audit[];
@@ -103,7 +106,7 @@ export async function listProjects(): Promise<Project[]> {
 
 export async function loadDetail(projectId: string): Promise<Detail> {
   const q = <T,>(p: PromiseLike<{ data: T; error: any }>) => p.then(check);
-  const [project, phases, deliverables, files, team, approvals, requests, invoices, activity, todos, time, audits] = await Promise.all([
+  const [project, phases, deliverables, files, team, approvals, requests, invoices, activity, todos, time, audits, uploads] = await Promise.all([
     q(supabase.from('projects').select('*').eq('id', projectId).single()),
     q(supabase.from('phases').select('*').eq('project_id', projectId)),
     q(supabase.from('deliverables').select('*').eq('project_id', projectId).order('position')),
@@ -116,8 +119,10 @@ export async function loadDetail(projectId: string): Promise<Detail> {
     q(supabase.from('todos').select('*, todo_comments(*)').eq('project_id', projectId).order('created_at', { ascending: false }).limit(500)),
     q(supabase.from('time_entries').select('*').eq('project_id', projectId).order('work_on', { ascending: false }).order('created_at', { ascending: false }).limit(3000)),
     q(supabase.from('audits').select('*').eq('project_id', projectId).order('created_at', { ascending: false }).limit(100)),
+    q(supabase.from('project_uploads').select('*').eq('project_id', projectId).order('created_at', { ascending: false }).limit(1000)),
   ]) as any[];
   return {
+    uploads: (uploads || []).map((r: any) => ({ id: r.id, path: r.path, name: r.name, mime: r.mime || '', size: Number(r.size) || 0, authorId: r.author_id, authorName: r.author_name || '', fromClient: !!r.from_client, createdAt: r.created_at })),
     project: toProject(project),
     phases: PHASES.map(k => { const p = phases.find((x: any) => x.key === k) || {}; return { key: k, nowLabel: p.now_label || '', blurb: p.blurb || '' }; }),
     deliverables: deliverables.map((r: any) => ({ id: r.id, phase: r.phase, name: r.name, status: r.status, note: r.note, approvalId: r.approval_id })),
@@ -203,16 +208,34 @@ export async function shrinkImage(file: File): Promise<{ blob: Blob; name: strin
   } catch { return keep; }
 }
 
-/** Uploads one file for a to-do and returns what to store on the comment. */
-export async function uploadTodoFile(projectId: string, todoId: string, file: File): Promise<Attachment> {
+/** Puts one file in the bucket under <project>/<folder>/ and says what it is. */
+async function putFile(projectId: string, folder: string, file: File): Promise<Attachment> {
   if (!TODO_FILE_TYPES[file.type]) throw new Error('“' + file.name + '” can’t be attached. Use an image, a PDF, or a Word, Excel, PowerPoint, CSV or text file.');
   const f = await shrinkImage(file);
   if (f.blob.size > TODO_FILE_MAX) throw new Error('“' + file.name + '” is over 15 MB. Share a link to it instead.');
   const safe = f.name.normalize('NFKD').replace(/[^\w.-]+/g, '-').replace(/-+/g, '-').slice(-80) || 'file';
-  const path = projectId + '/' + todoId + '/' + crypto.randomUUID() + '-' + safe;
+  const path = projectId + '/' + folder + '/' + crypto.randomUUID() + '-' + safe;
   const { error } = await supabase.storage.from('todo-files').upload(path, f.blob, { contentType: f.mime, cacheControl: '3600', upsert: false });
   if (error) throw new Error('“' + file.name + '” didn’t upload. Try again.');
   return { path, name: f.name.slice(0, 120), mime: f.mime, size: f.blob.size };
+}
+
+/** Uploads one file for a to-do and returns what to store on the comment. */
+export const uploadTodoFile = (projectId: string, todoId: string, file: File) => putFile(projectId, todoId, file);
+
+/* ---- the project's own files (the Files page) -------------------------------
+   Anything a member adds to the project itself: the bytes go under
+   <project>/files/ in the same bucket and `project_uploads` records them, with
+   who added them set by the database. A person can remove what they added. */
+export async function uploadProjectFile(projectId: string, file: File) {
+  const a = await putFile(projectId, 'files', file);
+  const { data: u } = await supabase.auth.getUser();
+  const { error } = await supabase.from('project_uploads').insert({ project_id: projectId, path: a.path, name: a.name, mime: a.mime, size: a.size, author_id: u.user?.id, author_name: '', from_client: true });
+  if (error) { await supabase.storage.from('todo-files').remove([a.path]); throw new Error('“' + file.name + '” couldn’t be added. Try again.'); }
+}
+export async function removeProjectUpload(u: Upload) {
+  check(await supabase.from('project_uploads').delete().eq('id', u.id));
+  await supabase.storage.from('todo-files').remove([u.path]);
 }
 
 /** Short-lived links to open files in the private bucket, by path. */
