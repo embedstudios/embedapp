@@ -63,6 +63,18 @@ deliverables, files, team, chat replies, client access and invoices.
   can remove only a file they added (row and Storage object). The admin's
   Files tab on a project reads and writes the same table with the secret key
   (`from_client` false). Migration 20261130000000.
+- **Files page: grid, previews, tags:** opens as a grid (Grid / List switch,
+  remembered in localStorage). A card's picture comes from the file itself
+  (`lib/filepreview.ts`): image, PDF first page (pdfjs-dist; the worker is the
+  copy in `web/public/pdf.worker.min.mjs`, re-copy it when the package
+  changes), Word from its top (docx-preview), the thumbnail inside a
+  PowerPoint or Excel file (jszip), first lines of text or CSV. Never a drawn
+  stand-in. `project_uploads.tags` (migration 20261201000000) is set only by
+  the studio through the admin; each tag in use is a tab here, before the
+  "From Embed / From your team / From to-dos / Links" tabs.
+- **To-dos page:** opens on "All"; tabs All, Active, Ready for you and Done
+  always show their counts, and a Sort picker orders the list (newest, oldest,
+  recently updated, due date, urgent first).
 - **Voice comments (web portal):** the browser's speech recognition turns
   speech into text live (`lib/dictation.ts`); after a pause the portal posts
   the words to the admin server's `POST /api/portal/tidy` with the user's

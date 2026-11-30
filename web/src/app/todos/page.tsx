@@ -10,7 +10,16 @@ import { dayMonth, msgTime } from '@/lib/format';
 import { dur, isRetainer, TODO_LABEL } from '@/lib/retainer';
 
 const TONE: Record<Todo['status'], Tone> = { open: 'mute', progress: 'info', review: 'mint', done: 'good' };
-const FILTERS = [['active', 'Active'], ['review', 'Ready for you'], ['done', 'Done']] as const;
+const FILTERS = [['all', 'All'], ['active', 'Active'], ['review', 'Ready for you'], ['done', 'Done']] as const;
+const SORTS = [['new', 'Newest first'], ['old', 'Oldest first'], ['updated', 'Recently updated'], ['due', 'Due date'], ['urgent', 'Urgent first']] as const;
+const SORT: Record<(typeof SORTS)[number][0], (a: Todo, b: Todo) => number> = {
+  new: (a, b) => (a.createdAt < b.createdAt ? 1 : -1),
+  old: (a, b) => (a.createdAt < b.createdAt ? -1 : 1),
+  updated: (a, b) => ((a.updatedAt || a.createdAt) < (b.updatedAt || b.createdAt) ? 1 : -1),
+  /* Dated ones first, soonest at the top; the rest newest first. */
+  due: (a, b) => (a.dueOn && b.dueOn ? (a.dueOn < b.dueOn ? -1 : a.dueOn > b.dueOn ? 1 : 0) : a.dueOn ? -1 : b.dueOn ? 1 : 0) || (a.createdAt < b.createdAt ? 1 : -1),
+  urgent: (a, b) => (a.priority === b.priority ? 0 : a.priority === 'urgent' ? -1 : 1) || (a.createdAt < b.createdAt ? 1 : -1),
+};
 
 function Todos() {
   const { detail, refresh } = useApp();
@@ -19,17 +28,18 @@ function Todos() {
   const params = useSearchParams();
   const id = params.get('id');
   const composing = params.get('new') === '1';
-  const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>('active');
+  const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>('all');
+  const [sort, setSort] = useState<(typeof SORTS)[number][0]>('new');
   const [q, setQ] = useState('');
   useEffect(() => subscribeRetainer(d.project.id, () => { refresh(); }), [d.project.id]);
 
   if (!isRetainer(d)) return <div className="page"><Empty title="No to-dos on this project">To-dos are for retainer work.</Empty></div>;
-  const of = (k: string) => d.todos.filter(t => (k === 'active' ? t.status === 'open' || t.status === 'progress' : t.status === k));
+  const of = (k: string) => d.todos.filter(t => (k === 'all' ? true : k === 'active' ? t.status === 'open' || t.status === 'progress' : t.status === k));
   /* Searching looks through every to-do, whatever its status: the title,
      reference, details and comments. */
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const hay = (t: Todo) => [t.ref, t.title, t.details, ...t.comments.map(c => c.body)].join(' ').toLowerCase();
-  const list = words.length ? d.todos.filter(t => { const h = hay(t); return words.every(w => h.includes(w)); }) : of(filter);
+  const list = (words.length ? d.todos.filter(t => { const h = hay(t); return words.every(w => h.includes(w)); }) : of(filter)).slice().sort(SORT[sort]);
   const selected = d.todos.find(t => t.id === id) || (!composing ? of('review')[0] || list[0] : null) || null;
   const go = (q: string) => router.replace('/todos/' + q, { scroll: false });
 
@@ -46,7 +56,8 @@ function Todos() {
         <div className="stack" style={{ gap: 14 }}>
           <label className="search"><span className="sr">Search to-dos</span><input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search to-dos" autoComplete="off" />{q && <button type="button" onClick={() => setQ('')} aria-label="Clear search">Clear</button>}</label>
           {words.length ? <p className="hint" role="status" style={{ margin: 0 }}>{list.length} of {d.todos.length} to-dos match, across every status.</p>
-            : <span className="seg seg-wide">{FILTERS.map(([k, v]) => <button key={k} aria-pressed={filter === k} onClick={() => setFilter(k)}>{v}{of(k).length ? ' ' + of(k).length : ''}</button>)}</span>}
+            : <span className="seg seg-wide">{FILTERS.map(([k, v]) => <button key={k} aria-pressed={filter === k} onClick={() => setFilter(k)}>{v} {of(k).length}</button>)}</span>}
+          {d.todos.length > 1 && <label className="sortby"><span>Sort</span><select value={sort} onChange={e => setSort(e.target.value as (typeof SORTS)[number][0])}>{SORTS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>}
           {list.length ? (
             <div className="card card-flush">
               {list.map((t, i) => (
@@ -57,7 +68,7 @@ function Todos() {
                 </button>
               ))}
             </div>
-          ) : <div className="empty" style={{ padding: 24 }}><Tag tag="inbox-zero">{words.length ? 'No to-dos match that search' : filter === 'review' ? 'Nothing waiting for you to check' : filter === 'done' ? 'Nothing done yet' : 'No open to-dos'}</Tag></div>}
+          ) : <div className="empty" style={{ padding: 24 }}><Tag tag="inbox-zero">{words.length ? 'No to-dos match that search' : filter === 'review' ? 'Nothing waiting for you to check' : filter === 'done' ? 'Nothing done yet' : filter === 'all' ? 'No to-dos yet' : 'No open to-dos'}</Tag></div>}
           <div className="card stack" style={{ gap: 12 }}>
             <Tag tag="how-it-works" />
             <ol className="stack" style={{ gap: 8, margin: 0, paddingLeft: 18, fontSize: 14 }}>
