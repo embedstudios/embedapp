@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useApp } from '@/components/AppProvider';
 import { Empty, Icon, Linked, Meta, Pill, Tag, type Tone } from '@/components/ui';
-import { addTodo, commentTodo, isImage, signTodoFiles, subscribeRetainer, tidyDictation, todoAction, uploadTodoFile, TODO_FILE_ACCEPT, TODO_FILES_PER_COMMENT, type Attachment, type Todo } from '@/lib/data';
+import { addTodo, commentTodo, isImage, openUrl, signTodoFiles, subscribeRetainer, tidyDictation, todoAction, uploadTodoFile, TODO_FILE_ACCEPT, TODO_FILES_PER_COMMENT, type Attachment, type Todo } from '@/lib/data';
 import { useDictation } from '@/lib/dictation';
 import { FilePreview } from '@/components/FilePreview';
 import { canPreview } from '@/lib/filepreview';
@@ -98,10 +98,10 @@ function Files({ items, urls }: { items: Attachment[]; urls: Record<string, stri
       {items.map(a => {
         const url = urls[a.path];
         return isImage(a.mime)
-          ? <a key={a.path} className="file-img" href={url} target="_blank" rel="noopener noreferrer" aria-label={'Open ' + a.name}>{url ? <img src={url} alt={a.name} loading="lazy" /> : <span />}</a>
+          ? <a key={a.path} className="file-img" href={openUrl(url, a.name)} target="_blank" rel="noopener noreferrer" aria-label={'Open ' + a.name}>{url ? <img src={url} alt={a.name} loading="lazy" /> : <span />}</a>
           : canPreview(a.name, a.mime)
-            ? <a key={a.path} className="file-doc" href={url} target="_blank" rel="noopener noreferrer"><FilePreview path={a.path} url={url} name={a.name} mime={a.mime} size={a.size} label={ext(a.name)} /><span className="file-doc-body"><b>{a.name}</b><small>{size(a.size)}</small></span></a>
-            : <a key={a.path} className="file-chip" href={url} target="_blank" rel="noopener noreferrer"><span className="attach-ext">{ext(a.name)}</span><span><b>{a.name}</b><small>{size(a.size)}</small></span></a>;
+            ? <a key={a.path} className="file-doc" href={openUrl(url, a.name)} target="_blank" rel="noopener noreferrer"><FilePreview path={a.path} url={url} name={a.name} mime={a.mime} size={a.size} label={ext(a.name)} /><span className="file-doc-body"><b>{a.name}</b><small>{size(a.size)}</small></span></a>
+            : <a key={a.path} className="file-chip" href={openUrl(url, a.name)} target="_blank" rel="noopener noreferrer"><span className="attach-ext">{ext(a.name)}</span><span><b>{a.name}</b><small>{size(a.size)}</small></span></a>;
       })}
     </div>
   );
