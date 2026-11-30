@@ -204,7 +204,7 @@ function TodoDetail({ t }: { t: Todo }) {
       <div className="stack" style={{ gap: 10 }}>
         <span className="eyebrow">Comments</span>
         {t.comments.length ? t.comments.map(c => (
-          <div key={c.id} className={'bubble' + (c.fromClient ? ' me' : '')}>{c.body && <p><Linked text={c.body} /></p>}{c.attachments.length > 0 && <Files items={c.attachments} urls={urls} />}<small><Meta parts={[c.authorId === profile?.id ? 'You' : c.authorName, msgTime(c.createdAt)]} /></small></div>
+          <div key={c.id} className={'bubble' + (c.fromClient ? ' me' : '')}>{c.body && <p><Linked text={c.body} /></p>}{c.attachments.length > 0 && <Files items={c.attachments} urls={urls} />}<small><Meta parts={[!c.fromClient ? 'Embed' : c.authorId === profile?.id ? 'You' : c.authorName, msgTime(c.createdAt)]} /></small></div>
         )) : <p className="hint">No comments yet. Add details, links or questions for the team.</p>}
         <div ref={end} />
         {files.length > 0 && (

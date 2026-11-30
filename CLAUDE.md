@@ -89,6 +89,20 @@ deliverables, files, team, chat replies, client access and invoices.
   `https://embed.design/file/<name>?p=<path>&t=<token>`, which the admin
   server passes through from Storage, so people never see the storage
   address. Previews and thumbnails still use the signed link directly.
+- **The studio is "Embed" to a client:** on to-dos (who added it, who
+  commented), Files and the Overview's updates and latest files, anything
+  from the studio side reads "Embed", never the team member's name (the
+  studio asked, Dec 2026). Only the display changes; the real name stays in
+  the data and the admin and team portal still show it. Messages keep the
+  person's name (the studio picks who replies there), and so does the
+  timesheet.
+- **Overview, Latest updates:** not the raw activity log. One line per to-do
+  saying where it stands, with its real dates ("Started 27 Nov | Done 28
+  Nov", from `created_at` and `done_at`, so a backdated to-do reads right),
+  linking to it; plus the activity rows that aren't a to-do step (a note the
+  studio posted, an approval, a quote). The to-do steps in `activity`
+  (started, reopened, done, signed off, sent back, added) are hidden from the
+  client here; the admin still has them.
 - **Voice comments (web portal):** the browser's speech recognition turns
   speech into text live (`lib/dictation.ts`); after a pause the portal posts
   the words to the admin server's `POST /api/portal/tidy` with the user's
