@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useApp } from '@/components/AppProvider';
-import { Meta, Pill, Tag } from '@/components/ui';
+import { Meta, Pill } from '@/components/ui';
 import { PHASE_NAMES, PHASES } from '@/lib/data';
 import { dur, hasPhases, hours, istToday, isRetainer, logged, monthOf, needsYou } from '@/lib/retainer';
 import { dayMonth, dueIn, fmtIn, greeting, invoiceIn, invoiceOwn, money, weekday, weekLabel } from '@/lib/format';
@@ -24,6 +24,29 @@ function useCountUp(to: number, ms = 900) {
   }, [to, ms]);
   return v;
 }
+
+/* A row of thin bars with one value each. Pointing at a bar (or tabbing to
+   it) names it in the line above; otherwise that line carries the summary. */
+function Bars({ data, summary, first, last }: { data: { tip: string; value: number }[]; summary: string; first: string; last: string }) {
+  const [on, setOn] = useState<number | null>(null);
+  const max = Math.max(1, ...data.map(x => x.value));
+  return (
+    <div className="chart" onMouseLeave={() => setOn(null)}>
+      <p className="chart-tip">{on == null ? summary : data[on].tip}</p>
+      <div className="chart-bars">
+        {data.map((x, i) => (
+          <button key={i} type="button" className={'chart-col' + (on === i ? ' on' : '') + (x.value ? '' : ' zero')} aria-label={x.tip} onMouseEnter={() => setOn(i)} onFocus={() => setOn(i)} onBlur={() => setOn(null)}>
+            <i style={{ height: x.value ? Math.max(6, (x.value / max) * 100) + '%' : undefined, animationDelay: i * 14 + 'ms' }} />
+          </button>
+        ))}
+      </div>
+      <div className="chart-axis"><span>{first}</span><span>{last}</span></div>
+    </div>
+  );
+}
+const DAY_MS = 864e5;
+const longDay = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+const plural = (n: number, one: string, many = one + 's') => n + ' ' + (n === 1 ? one : many);
 
 export default function Overview() {
   const { detail, profile, cur } = useApp();
@@ -52,28 +75,48 @@ export default function Overview() {
   const paidIn = d.invoices.filter(i => i.status === 'paid').map(i => invoiceIn(i, cur));
   const paid = { value: paidIn.reduce((n, v) => n + v.value, 0), exact: paidIn.every(v => v.exact) };
   const done = d.deliverables.filter(x => x.status === 'done').length;
+  const doneTodos = d.todos.filter(t => t.status === 'done').length;
+  /* Billable time a day for the last 30 days, and to-dos finished a week for the last 8. */
+  const today = istToday();
+  const days = Array.from({ length: 30 }, (_, i) => new Date(Date.parse(today + 'T00:00:00Z') - (29 - i) * DAY_MS).toISOString().slice(0, 10));
+  const byDay: Record<string, number> = {};
+  for (const e of d.time) if (e.billable && !e.running) byDay[e.workOn] = (byDay[e.workOn] || 0) + e.minutes;
+  const dayBars = days.map(k => ({ value: byDay[k] || 0, tip: longDay(k) + ': ' + (byDay[k] ? dur(byDay[k]) : 'nothing logged') }));
+  const last30 = dayBars.reduce((n, x) => n + x.value, 0);
+  const monday = (iso: string) => { const t = Date.parse(iso.slice(0, 10) + 'T00:00:00Z'); return new Date(t - ((new Date(t).getUTCDay() + 6) % 7) * DAY_MS).toISOString().slice(0, 10); };
+  const weeks = Array.from({ length: 8 }, (_, i) => new Date(Date.parse(monday(today) + 'T00:00:00Z') - (7 - i) * 7 * DAY_MS).toISOString().slice(0, 10));
+  const byWeek: Record<string, number> = {};
+  for (const t of d.todos) if (t.status === 'done' && t.doneAt) { const k = monday(t.doneAt); byWeek[k] = (byWeek[k] || 0) + 1; }
+  const weekBars = weeks.map(k => ({ value: byWeek[k] || 0, tip: 'Week of ' + dayMonth(k) + ': ' + plural(byWeek[k] || 0, 'to-do') + ' done' }));
+  const last8 = weekBars.reduce((n, x) => n + x.value, 0);
+  const contract = p.contractInr || 0;
+  const paidInr = d.invoices.filter(i => i.status === 'paid').reduce((n, i) => n + i.amountInr, 0);
+  /* One plain sentence on where things stand. */
+  const lede = [
+    needs.length ? plural(needs.length, 'thing') + (needs.length === 1 ? ' needs' : ' need') + ' you.' : 'Nothing is waiting on you.',
+    retainer ? (openTodos.length ? plural(openTodos.length, 'to-do') + (openTodos.length === 1 ? ' is' : ' are') + ' in progress' : 'No to-dos are open') + (used ? ', and ' + dur(used) + (used >= 120 ? ' are' : ' is') + ' logged this month.' : '.') : '',
+    phased && !proposal ? 'You are in ' + PHASE_NAMES[p.currentPhase] + ', phase ' + (curIdx + 1) + ' of 5.' : '',
+  ].filter(Boolean).join(' ');
+  const dateLine = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const recent = [
+    ...d.uploads.slice(0, 4).map(u => ({ key: u.id, name: u.name, sub: 'Added by ' + (u.authorId === profile?.id ? 'you' : u.authorName || (u.fromClient ? 'your team' : 'Embed')), ext: (u.name.match(/\.([a-z0-9]{1,5})$/i)?.[1] || 'file').toUpperCase() })),
+    ...d.files.slice(-3).reverse().map(f => ({ key: f.id, name: f.name, sub: f.meta || 'Shared by Embed', ext: f.ext || 'LINK' })),
+  ].slice(0, 4);
 
   return (
     <div className="page">
-      <div className="hero">
-        <Tag tag="hi">{greeting()}{first ? ', ' + first : ''}</Tag>
-        <span className="eyebrow"><Meta parts={phased ? [weekLabel(p.startOn, p.dueOn), 'due ' + (p.dueOn ? dayMonth(p.dueOn) : 'TBC'), 'lead ' + p.leadName] : ['Retainer', 'lead ' + p.leadName]} /></span>
-        <h1>{p.subtitle || p.name}</h1>
-      </div>
-
-      {retainer && (
-        <div className="card stack" style={{ gap: 16 }}>
-          <div className="section-head">
-            <span className="eyebrow"><Meta parts={['Retainer', new Date(ym + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'long' })]} /></span>
-            <span className="pct">{hours(used).replace(' h', '')}<small>{cap ? ' / ' + hours(cap) : ' h'}</small></span>
-          </div>
-          {cap > 0 && <span className="bar"><i style={{ width: Math.min(100, (used / cap) * 100) + '%', background: used > cap ? 'var(--bad)' : undefined }} /></span>}
-          <div className="actions" style={{ justifyContent: 'space-between' }}>
-            <span className="hint"><Meta parts={[openTodos.length + ' open to-do' + (openTodos.length === 1 ? '' : 's'), toCheck.length + ' ready for you', doneThisMonth + ' done this month']} /></span>
-            <span className="actions"><Link href="/timesheet/" className="link">Timesheet</Link><Link href="/todos/?new=1" className="btn btn-sm">Add a to-do</Link></span>
-          </div>
+      <header className="dash-hero">
+        <div className="dash-hello">
+          <span className="eyebrow"><Meta parts={[dateLine, p.subtitle || p.name, p.leadName && 'lead ' + p.leadName]} /></span>
+          <h1>{greeting()}{first ? ', ' + first : ''}</h1>
+          <p>{lede}</p>
         </div>
-      )}
+        <nav className="dash-actions" aria-label="Quick actions">
+          {retainer ? <Link href="/todos/?new=1" className="btn">Add a to-do</Link> : <Link href="/scope/?new=1" className="btn">Add a new scope</Link>}
+          <Link href="/files/" className="btn btn-quiet">Add files</Link>
+          <Link href="/messages/" className="btn btn-quiet">Message the team</Link>
+        </nav>
+      </header>
 
       {!phased ? null : proposal ? (
         <div className="card stack">
@@ -110,18 +153,72 @@ export default function Overview() {
         </div>
       )}
 
-      <div className="stats">
-        {phased ? <div className="stat"><span className="eyebrow">Deliverables</span><strong>{done}<small className="muted" style={{ fontSize: 16 }}> / {d.deliverables.length}</small></strong><small>signed off or delivered</small></div>
-          : <div className="stat"><span className="eyebrow">This month</span><strong>{dur(used)}</strong><small>{doneThisMonth} to-do{doneThisMonth === 1 ? '' : 's'} done</small></div>}
-        <div className="stat"><span className="eyebrow">Waiting on you</span><strong>{needs.length}</strong><small><Meta parts={[retainer && toCheck.length + ' to-do' + (toCheck.length === 1 ? '' : 's'), pending.length + ' approval' + (pending.length === 1 ? '' : 's'), quoted.length + ' quote' + (quoted.length === 1 ? '' : 's'), due.length + ' invoice' + (due.length === 1 ? '' : 's')]} /></small></div>
-        <div className="stat"><span className="eyebrow">Paid to date</span><strong>{(paid.exact ? '' : '≈ ') + fmtIn(paid.value, cur)}</strong><small>{p.contractInr ? 'of ' + money(p.contractInr, cur) + ' contract' : 'see Billing'}</small></div>
+      <div className="tiles">
+        <a href="#needs" className={'tile' + (needs.length ? ' tile-hot' : '')}>
+          <span className="eyebrow">Waiting on you</span>
+          <strong>{needs.length}</strong>
+          <small>{needs.length ? <Meta parts={[toCheck.length > 0 && plural(toCheck.length, 'to-do'), pending.length > 0 && plural(pending.length, 'approval'), quoted.length > 0 && plural(quoted.length, 'quote'), due.length > 0 && plural(due.length, 'invoice')]} /> : 'You are all caught up'}</small>
+          <span className="tile-go" aria-hidden="true">→</span>
+        </a>
+        {retainer ? (
+          <Link href="/todos/" className="tile">
+            <span className="eyebrow">To-dos</span>
+            <strong>{d.todos.length}</strong>
+            {d.todos.length > 0 ? <>
+              <span className="split-bar" role="img" aria-label={toCheck.length + ' ready for you, ' + openTodos.length + ' active, ' + doneTodos + ' done'}>
+                {toCheck.length > 0 && <i className="s-review" style={{ flexGrow: toCheck.length }} />}
+                {openTodos.length > 0 && <i className="s-active" style={{ flexGrow: openTodos.length }} />}
+                {doneTodos > 0 && <i className="s-done" style={{ flexGrow: doneTodos }} />}
+              </span>
+              <span className="legend"><span><i className="s-review" />{toCheck.length} ready for you</span><span><i className="s-active" />{openTodos.length} active</span><span><i className="s-done" />{doneTodos} done</span></span>
+            </> : <small>Add the first one any time</small>}
+            <span className="tile-go" aria-hidden="true">→</span>
+          </Link>
+        ) : (
+          <Link href={'/phases/?phase=' + p.currentPhase} className="tile">
+            <span className="eyebrow">Deliverables</span>
+            <strong>{done}<small> / {d.deliverables.length}</small></strong>
+            <span className="bar"><i style={{ width: (d.deliverables.length ? (done / d.deliverables.length) * 100 : 0) + '%' }} /></span>
+            <small>signed off or delivered</small>
+            <span className="tile-go" aria-hidden="true">→</span>
+          </Link>
+        )}
+        {retainer && (
+          <Link href="/timesheet/" className="tile">
+            <span className="eyebrow">Hours in {new Date(ym + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'long' })}</span>
+            <strong>{hours(used).replace(' h', '')}<small>{cap ? ' / ' + hours(cap) : ' h'}</small></strong>
+            {cap > 0 && <span className="bar"><i style={{ width: Math.min(100, (used / cap) * 100) + '%', background: used > cap ? 'var(--bad)' : undefined }} /></span>}
+            <small>{cap ? (used > cap ? dur(used - cap) + ' over the monthly hours' : dur(cap - used) + ' left this month') : plural(doneThisMonth, 'to-do') + ' done this month'}</small>
+            <span className="tile-go" aria-hidden="true">→</span>
+          </Link>
+        )}
+        <Link href="/billing/" className="tile">
+          <span className="eyebrow">Paid to date</span>
+          <strong>{(paid.exact ? '' : '≈ ') + fmtIn(paid.value, cur)}</strong>
+          {contract > 0 && <span className="bar"><i style={{ width: Math.min(100, (paidInr / contract) * 100) + '%' }} /></span>}
+          <small>{contract ? 'of ' + money(contract, cur) + ' contract' : due.length ? plural(due.length, 'invoice') + ' due' : 'No invoices due'}</small>
+          <span className="tile-go" aria-hidden="true">→</span>
+        </Link>
       </div>
+
+      {retainer && (
+        <div className="charts">
+          <section className="card stack" style={{ gap: 6 }}>
+            <div className="section-head"><span className="eyebrow">Time logged, last 30 days</span><Link className="link" href="/timesheet/">Timesheet</Link></div>
+            <Bars data={dayBars} summary={last30 ? dur(last30) + ' in the last 30 days' : 'Nothing logged in the last 30 days'} first={dayMonth(days[0])} last="Today" />
+          </section>
+          <section className="card stack" style={{ gap: 6 }}>
+            <div className="section-head"><span className="eyebrow">To-dos finished, last 8 weeks</span><Link className="link" href="/todos/">All to-dos</Link></div>
+            <Bars data={weekBars} summary={last8 ? plural(last8, 'to-do') + ' finished in the last 8 weeks' : 'None finished in the last 8 weeks'} first={'Week of ' + dayMonth(weeks[0])} last="This week" />
+          </section>
+        </div>
+      )}
 
       <div className="cols">
         <div className="stack" style={{ gap: 28 }}>
-          <section className="section">
+          <section className="section" id="needs">
             <div className="section-head">
-              <Tag tag="Needs you" />
+              <span className="eyebrow">Needs you</span>
               {pending.length > 0 && <Link className="link" href="/approvals/">All approvals</Link>}
             </div>
             {needs.length ? (
@@ -135,20 +232,19 @@ export default function Overview() {
                   </Link>
                 ))}
               </div>
-            ) : <div className="empty"><strong>Nothing waiting on you</strong><p>New approvals, quotes and invoices show up here first.</p></div>}
+            ) : <div className="empty calm"><span className="calm-tick" aria-hidden="true">✓</span><strong>Nothing waiting on you</strong><p>To-dos to check, approvals, quotes and invoices show up here first.</p></div>}
           </section>
 
           <section className="section">
-            <span className="tag">{'<this-week>'}</span>
-            <div className="card card-flush">
+            <span className="eyebrow">Latest updates</span>
+            <ol className="timeline card">
               {d.activity.slice(0, 8).map((e, i) => (
-                <div key={e.id} className="row" style={{ animation: `up .45s var(--ease) ${200 + i * 50}ms both` }}>
-                  <span className="mono muted" style={{ width: 40, fontSize: 12 }}>{weekday(e.createdAt)}</span>
-                  <span className="grow"><strong style={{ fontWeight: 400 }}>{e.body}</strong><small>{e.actorName === profile?.fullName ? 'You' : e.actorName}</small></span>
-                </div>
+                <li key={e.id} style={{ animation: `up .45s var(--ease) ${200 + i * 50}ms both` }}>
+                  <span className="grow"><strong>{e.body}</strong><small><Meta parts={[e.actorName === profile?.fullName ? 'You' : e.actorName, weekday(e.createdAt) + ' ' + dayMonth(e.createdAt)]} /></small></span>
+                </li>
               ))}
-              {!d.activity.length && <div className="row"><span className="grow muted">No updates yet.</span></div>}
-            </div>
+              {!d.activity.length && <li className="muted">No updates yet. What the team does shows up here.</li>}
+            </ol>
           </section>
         </div>
 
@@ -169,13 +265,13 @@ export default function Overview() {
             {!phased && <Link href="/todos/?new=1" className="btn btn-sm">Add a to-do</Link>}
             <Link href="/scope/?new=1" className={'btn btn-sm' + (phased ? '' : ' btn-quiet')}>Add a new scope</Link>
           </div>
-          {d.files.length > 0 && (
-            <div className="card stack" style={{ gap: 8 }}>
-              <span className="eyebrow">Latest files</span>
-              {d.files.slice(-3).reverse().map(f => (
-                <a key={f.id} href={f.url || undefined} target="_blank" rel="noopener" className="actions" style={{ textDecoration: 'none' }}>
-                  <span className="pill">{f.ext}</span><span className="grow">{f.name}<br /><small className="muted">{f.meta}</small></span>
-                </a>
+          {recent.length > 0 && (
+            <div className="card stack" style={{ gap: 10 }}>
+              <div className="section-head"><span className="eyebrow">Latest files</span><Link className="link" href="/files/">All files</Link></div>
+              {recent.map(f => (
+                <Link key={f.key} href="/files/" className="actions" style={{ textDecoration: 'none' }}>
+                  <span className="attach-ext">{f.ext}</span><span className="grow" style={{ minWidth: 0 }}><span className="clip">{f.name}</span><small className="muted">{f.sub}</small></span>
+                </Link>
               ))}
             </div>
           )}

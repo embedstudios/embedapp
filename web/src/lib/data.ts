@@ -55,7 +55,7 @@ export type Audit = {
 };
 export type Message = { id: string; authorId: string | null; authorName: string; fromClient: boolean; body: string; createdAt: string };
 /** A file somebody added to the project itself (the Files page), in the `todo-files` bucket. */
-export type Upload = { id: string; path: string; name: string; mime: string; size: number; authorId: string | null; authorName: string; fromClient: boolean; createdAt: string };
+export type Upload = { id: string; path: string; name: string; mime: string; size: number; authorId: string | null; authorName: string; fromClient: boolean; createdAt: string; tags: string[] };
 export type Detail = {
   uploads: Upload[];
   project: Project; phases: Phase[]; deliverables: Deliverable[]; files: ProjectFile[]; team: TeamMember[];
@@ -122,7 +122,7 @@ export async function loadDetail(projectId: string): Promise<Detail> {
     q(supabase.from('project_uploads').select('*').eq('project_id', projectId).order('created_at', { ascending: false }).limit(1000)),
   ]) as any[];
   return {
-    uploads: (uploads || []).map((r: any) => ({ id: r.id, path: r.path, name: r.name, mime: r.mime || '', size: Number(r.size) || 0, authorId: r.author_id, authorName: r.author_name || '', fromClient: !!r.from_client, createdAt: r.created_at })),
+    uploads: (uploads || []).map((r: any) => ({ id: r.id, path: r.path, name: r.name, mime: r.mime || '', size: Number(r.size) || 0, authorId: r.author_id, authorName: r.author_name || '', fromClient: !!r.from_client, createdAt: r.created_at, tags: Array.isArray(r.tags) ? r.tags : [] })),
     project: toProject(project),
     phases: PHASES.map(k => { const p = phases.find((x: any) => x.key === k) || {}; return { key: k, nowLabel: p.now_label || '', blurb: p.blurb || '' }; }),
     deliverables: deliverables.map((r: any) => ({ id: r.id, phase: r.phase, name: r.name, status: r.status, note: r.note, approvalId: r.approval_id })),
