@@ -99,8 +99,29 @@ export default function Overview() {
   ].filter(Boolean).join(' ');
   /* Updates don't say which side made them, so anyone on the Embed team (or the
      lead) reads as "Embed", like everywhere else a client sees the studio. */
-  const studio = new Set([p.leadName, ...d.team.map(t => t.name), 'Embed'].filter(Boolean).map(n => n.trim().toLowerCase()));
+  const studio = new Set([p.leadName, ...d.team.map(t => t.name), 'Embed'].filter(Boolean).flatMap(n => [n.trim().toLowerCase(), n.trim().toLowerCase().split(/\s+/)[0]]));
   const dateLine = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  /* Latest updates: one line per to-do saying where it stands and its real
+     dates (added, done), not every step it went through, plus the updates
+     that aren't about a to-do's status (a note Embed posted, an approval, a
+     quote). The to-do steps in the activity log are for the studio. */
+  const stepLog = /^(TD-\d+ (reopened|started|ready for your review|done|signed off|sent back|withdrawn)|To-do added):/;
+  const updates = [
+    ...d.todos.map(t => {
+      const at = t.status === 'done' ? t.doneAt || t.updatedAt : t.status === 'open' ? t.createdAt : t.updatedAt || t.createdAt;
+      const said = { open: 'added', progress: 'in progress', review: 'ready for you to check', done: 'done' }[t.status];
+      const sameDay = t.doneAt && dayMonth(t.doneAt) === dayMonth(t.createdAt);
+      return {
+        key: 't' + t.id, at, href: '/todos/?id=' + t.id, title: t.ref + ' ' + said + ': “' + t.title + '”',
+        parts: t.status === 'done' && t.doneAt ? (sameDay ? ['Started and done ' + dayMonth(t.doneAt)] : ['Started ' + dayMonth(t.createdAt), 'Done ' + dayMonth(t.doneAt)])
+          : t.status === 'open' ? ['Added ' + dayMonth(t.createdAt)] : ['Started ' + dayMonth(t.createdAt)],
+      };
+    }),
+    ...d.activity.filter(e => !stepLog.test(e.body)).map(e => ({
+      key: 'a' + e.id, at: e.createdAt, href: '', title: e.body,
+      parts: [e.actorName === profile?.fullName ? 'You' : studio.has(e.actorName.trim().toLowerCase()) ? 'Embed' : e.actorName, weekday(e.createdAt) + ' ' + dayMonth(e.createdAt)],
+    })),
+  ].sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 8);
   const recent = [
     ...d.uploads.slice(0, 4).map(u => ({ key: u.id, name: u.name, sub: 'Added by ' + (!u.fromClient ? 'Embed' : u.authorId === profile?.id ? 'you' : u.authorName || 'your team'), ext: (u.name.match(/\.([a-z0-9]{1,5})$/i)?.[1] || 'file').toUpperCase() })),
     ...d.files.slice(-3).reverse().map(f => ({ key: f.id, name: f.name, sub: f.meta || 'Shared by Embed', ext: f.ext || 'LINK' })),
@@ -241,12 +262,15 @@ export default function Overview() {
           <section className="section">
             <span className="eyebrow">Latest updates</span>
             <ol className="timeline card">
-              {d.activity.slice(0, 8).map((e, i) => (
-                <li key={e.id} style={{ animation: `up .45s var(--ease) ${200 + i * 50}ms both` }}>
-                  <span className="grow"><strong>{e.body}</strong><small><Meta parts={[e.actorName === profile?.fullName ? 'You' : studio.has(e.actorName.trim().toLowerCase()) ? 'Embed' : e.actorName, weekday(e.createdAt) + ' ' + dayMonth(e.createdAt)]} /></small></span>
-                </li>
-              ))}
-              {!d.activity.length && <li className="muted">No updates yet. What the team does shows up here.</li>}
+              {updates.map((u, i) => {
+                const row = <span className="grow"><strong>{u.title}</strong><small><Meta parts={u.parts} /></small></span>;
+                return (
+                  <li key={u.key} style={{ animation: `up .45s var(--ease) ${200 + i * 50}ms both` }}>
+                    {u.href ? <Link href={u.href} className="timeline-link">{row}</Link> : row}
+                  </li>
+                );
+              })}
+              {!updates.length && <li className="muted">No updates yet. What the team does shows up here.</li>}
             </ol>
           </section>
         </div>
