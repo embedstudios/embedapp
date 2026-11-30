@@ -6,7 +6,7 @@ import { useApp } from '@/components/AppProvider';
 import { Meta, Pill } from '@/components/ui';
 import { PHASE_NAMES, PHASES } from '@/lib/data';
 import { dur, hasPhases, hours, istToday, isRetainer, logged, monthOf, needsYou } from '@/lib/retainer';
-import { dayMonth, dueIn, fmtIn, greeting, invoiceIn, invoiceOwn, money, weekday, weekLabel } from '@/lib/format';
+import { amountIn, dayMonth, dueIn, fmtIn, greeting, invoiceIn, invoiceOwn, money, weekday, weekLabel } from '@/lib/format';
 
 /** Eased count-up to a number, replayed when it changes. */
 function useCountUp(to: number, ms = 900) {
@@ -89,8 +89,9 @@ export default function Overview() {
   for (const t of d.todos) if (t.status === 'done' && t.doneAt) { const k = monday(t.doneAt); byWeek[k] = (byWeek[k] || 0) + 1; }
   const weekBars = weeks.map(k => ({ value: byWeek[k] || 0, tip: 'Week of ' + dayMonth(k) + ': ' + plural(byWeek[k] || 0, 'to-do') + ' done' }));
   const last8 = weekBars.reduce((n, x) => n + x.value, 0);
-  const contract = p.contractInr || 0;
-  const paidInr = d.invoices.filter(i => i.status === 'paid').reduce((n, i) => n + i.amountInr, 0);
+  /* The contract in the currency on show; converted (and marked ≈) only when it is priced in another. */
+  const contractIn = p.contractAmount ? amountIn(p.contractAmount, p.contractCurrency, cur) : null;
+  const contract = contractIn ? contractIn.value : 0;
   /* One plain sentence on where things stand. */
   const lede = [
     needs.length ? plural(needs.length, 'thing') + (needs.length === 1 ? ' needs' : ' need') + ' you.' : 'Nothing is waiting on you.',
@@ -219,8 +220,8 @@ export default function Overview() {
         <Link href="/billing/" className="tile">
           <span className="eyebrow">Paid to date</span>
           <strong>{(paid.exact ? '' : '≈ ') + fmtIn(paid.value, cur)}</strong>
-          {contract > 0 && <span className="bar"><i style={{ width: Math.min(100, (paidInr / contract) * 100) + '%' }} /></span>}
-          <small>{contract ? 'of ' + money(contract, cur) + ' contract' : due.length ? plural(due.length, 'invoice') + ' due' : 'No invoices due'}</small>
+          {contract > 0 && <span className="bar"><i style={{ width: Math.min(100, (paid.value / contract) * 100) + '%' }} /></span>}
+          <small>{contractIn && contract ? 'of ' + (contractIn.exact ? '' : '≈ ') + fmtIn(contract, cur) + ' contract' : due.length ? plural(due.length, 'invoice') + ' due' : 'No invoices due'}</small>
           <span className="tile-go" aria-hidden="true">→</span>
         </Link>
       </div>

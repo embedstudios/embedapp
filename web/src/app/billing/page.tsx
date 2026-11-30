@@ -2,7 +2,7 @@
 
 import { useApp } from '@/components/AppProvider';
 import { Empty, Pill } from '@/components/ui';
-import { dayMonth, fmtIn, invoiceIn, invoiceOwn, money } from '@/lib/format';
+import { amountIn, dayMonth, fmtIn, invoiceIn, invoiceOwn, money } from '@/lib/format';
 import { rateNote } from '@/lib/fx';
 
 export default function Billing() {
@@ -13,7 +13,8 @@ export default function Billing() {
   const sum = (list: typeof d.invoices) => list.reduce((acc, i) => { const v = invoiceIn(i, cur); return { value: acc.value + v.value, exact: acc.exact && v.exact }; }, { value: 0, exact: true });
   const paid = sum(d.invoices.filter(i => i.status === 'paid'));
   const open = sum(d.invoices.filter(i => i.status !== 'paid'));
-  const converted = !paid.exact || !open.exact || (cur !== 'INR' && !!d.project.contractInr);
+  const contract = d.project.contractAmount ? amountIn(d.project.contractAmount, d.project.contractCurrency, cur) : null;
+  const converted = !paid.exact || !open.exact || (!!contract && !contract.exact);
   const today = new Date().toISOString().slice(0, 10);
   const fig = (v: { value: number; exact: boolean }) => (v.exact ? '' : '≈ ') + fmtIn(v.value, cur);
 
@@ -29,7 +30,7 @@ export default function Billing() {
       <div className="stats">
         <div className="stat"><span className="eyebrow">Paid to date</span><strong>{fig(paid)}</strong></div>
         <div className="stat"><span className="eyebrow">Outstanding</span><strong style={{ color: open.value > 0 ? 'var(--warn)' : undefined }}>{fig(open)}</strong></div>
-        <div className="stat"><span className="eyebrow">Contract</span><strong>{d.project.contractInr ? (cur === 'INR' ? '' : '≈ ') + money(d.project.contractInr, cur) : '—'}</strong><small>{d.project.contractInr && cur === 'INR' ? 'Before taxes' : converted ? rateNote() : 'Exact, from your invoices'}</small></div>
+        <div className="stat"><span className="eyebrow">Contract</span><strong>{contract ? fig(contract) : '—'}</strong><small>{contract && contract.exact ? 'Before taxes' : converted ? rateNote() : 'Exact, from your invoices'}</small></div>
       </div>
       {d.invoices.length ? (
         <div className="card card-flush scroll-x">
