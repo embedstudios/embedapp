@@ -21,6 +21,7 @@ const NAV: { href: string; label: string; short: string; icon: IconName; count?:
   { href: '/phases/', label: 'Phases & files', short: 'Phases', icon: 'InterfaceGridLayout', show: hasPhases },
   { href: '/todos/', label: 'To-dos', short: 'To-dos', icon: 'TasksList', show: isRetainer, count: d => d.todos.filter(needsYou).length },
   { href: '/timesheet/', label: 'Timesheet', short: 'Time', icon: 'TimeClock', show: isRetainer },
+  { href: '/files/', label: 'Files', short: 'Files', icon: 'AuthoringAttach' },
   { href: '/approvals/', label: 'Approvals', short: 'Approvals', icon: 'BasicsTick', count: d => d.approvals.filter(a => a.status === 'pending').length },
   { href: '/scope/', label: 'Scope & quotes', short: 'Scope', icon: 'BasicsPlusCircle', count: d => d.requests.filter(r => r.status === 'quoted').length },
   { href: '/billing/', label: 'Billing', short: 'Billing', icon: 'EssentialsBookmark', count: d => d.invoices.filter(i => i.status === 'due').length },

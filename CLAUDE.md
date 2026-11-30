@@ -53,6 +53,16 @@ deliverables, files, team, chat replies, client access and invoices.
   is the project id); the admin signs links and upload links with the secret
   key and only for paths under the comment's own project. The web portal
   shrinks photos in the browser before upload (`shrinkImage`, 2000px WebP).
+- **Project files (Files page, web portal):** `/files` is the project's file
+  repository. It lists three things together: files added straight to the
+  project (`project_uploads`: `path`, `name`, `mime`, `size`, `author_name`,
+  `from_client`; bytes in the same `todo-files` bucket at
+  `<project_id>/files/<random>-<name>`), every attachment on the project's
+  to-do comments (each links back to its to-do), and the links the studio
+  shares (`project_files`). Members read all and add as themselves; a person
+  can remove only a file they added (row and Storage object). The admin's
+  Files tab on a project reads and writes the same table with the secret key
+  (`from_client` false). Migration 20261130000000.
 - **Voice comments (web portal):** the browser's speech recognition turns
   speech into text live (`lib/dictation.ts`); after a pause the portal posts
   the words to the admin server's `POST /api/portal/tidy` with the user's
