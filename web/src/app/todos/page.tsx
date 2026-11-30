@@ -6,6 +6,8 @@ import { useApp } from '@/components/AppProvider';
 import { Empty, Icon, Linked, Meta, Pill, Tag, type Tone } from '@/components/ui';
 import { addTodo, commentTodo, isImage, signTodoFiles, subscribeRetainer, tidyDictation, todoAction, uploadTodoFile, TODO_FILE_ACCEPT, TODO_FILES_PER_COMMENT, type Attachment, type Todo } from '@/lib/data';
 import { useDictation } from '@/lib/dictation';
+import { FilePreview } from '@/components/FilePreview';
+import { canPreview } from '@/lib/filepreview';
 import { dayMonth, msgTime } from '@/lib/format';
 import { dur, isRetainer, TODO_LABEL } from '@/lib/retainer';
 
@@ -88,7 +90,8 @@ const ext = (name: string) => (name.match(/\.([a-z0-9]{1,5})$/i)?.[1] || 'file')
 const size = (n: number) => (n >= 1048576 ? (Math.round(n / 104857.6) / 10) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
 const Mic = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></svg>;
 
-/** The files on a comment: pictures as thumbnails, everything else as a named chip. */
+/** The files on a comment: pictures as thumbnails, documents as a card with a
+    preview taken from the file (components/FilePreview), anything else as a named chip. */
 function Files({ items, urls }: { items: Attachment[]; urls: Record<string, string> }) {
   return (
     <div className="files">
@@ -96,7 +99,9 @@ function Files({ items, urls }: { items: Attachment[]; urls: Record<string, stri
         const url = urls[a.path];
         return isImage(a.mime)
           ? <a key={a.path} className="file-img" href={url} target="_blank" rel="noopener noreferrer" aria-label={'Open ' + a.name}>{url ? <img src={url} alt={a.name} loading="lazy" /> : <span />}</a>
-          : <a key={a.path} className="file-chip" href={url} target="_blank" rel="noopener noreferrer"><span className="attach-ext">{ext(a.name)}</span><span><b>{a.name}</b><small>{size(a.size)}</small></span></a>;
+          : canPreview(a.name, a.mime)
+            ? <a key={a.path} className="file-doc" href={url} target="_blank" rel="noopener noreferrer"><FilePreview path={a.path} url={url} name={a.name} mime={a.mime} size={a.size} label={ext(a.name)} /><span className="file-doc-body"><b>{a.name}</b><small>{size(a.size)}</small></span></a>
+            : <a key={a.path} className="file-chip" href={url} target="_blank" rel="noopener noreferrer"><span className="attach-ext">{ext(a.name)}</span><span><b>{a.name}</b><small>{size(a.size)}</small></span></a>;
       })}
     </div>
   );

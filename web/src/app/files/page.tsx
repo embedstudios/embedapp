@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '@/components/AppProvider';
 import { Empty, Meta, Tag } from '@/components/ui';
-import { canPreview, drawDocx, filePreview, type FilePrev } from '@/lib/filepreview';
+import { FilePreview } from '@/components/FilePreview';
 import { isImage, removeProjectUpload, signTodoFiles, uploadProjectFile, TODO_FILE_ACCEPT, type Upload } from '@/lib/data';
 
 /* Every file on the project in one place: what anyone added to the project
@@ -19,47 +19,6 @@ type Item = {
 /* Tabs: everything, then one per tag Embed has put on a file, then where a
    file came from. A tab with nothing in it isn't shown. */
 const SOURCES = [['embed', 'From Embed'], ['client', 'From your team'], ['todo', 'From to-dos'], ['link', 'Links']] as const;
-
-/* The picture on a grid card comes from the file itself (lib/filepreview.ts):
-   the image, a PDF's first page, a Word document from its top, the thumbnail
-   saved inside a PowerPoint or Excel file, the first lines of a text file.
-   Made only once the card is near the screen. A file that gives nothing shows
-   its type. */
-function Preview({ item, href }: { item: Item; href?: string }) {
-  const box = useRef<HTMLSpanElement>(null);
-  const doc = useRef<HTMLSpanElement>(null);
-  const [prev, setPrev] = useState<FilePrev>(null);
-  const [drawn, setDrawn] = useState(false);
-  const image = !!item.path && isImage(item.mime);
-  const lazy = !!item.path && !image && canPreview(item.name, item.mime);
-  useEffect(() => {
-    if (!lazy || !href || !box.current) return;
-    let on = true;
-    const io = new IntersectionObserver(es => {
-      if (!es.some(e => e.isIntersecting)) return;
-      io.disconnect();
-      filePreview({ path: item.path!, url: href, name: item.name, mime: item.mime, size: item.size }).then(v => { if (on) setPrev(v); });
-    }, { rootMargin: '200px' });
-    io.observe(box.current);
-    return () => { on = false; io.disconnect(); };
-  }, [lazy, !!href, item.path]);
-  useEffect(() => {
-    if (prev?.kind !== 'docx' || !doc.current || !box.current) return;
-    let off: (() => void) | undefined, on = true;
-    drawDocx(prev.blob, doc.current, box.current).then(f => { if (on) { off = f; setDrawn(true); } else f(); }).catch(() => { if (on) setPrev(null); });
-    return () => { on = false; off?.(); };
-  }, [prev]);
-  const label = item.kind === 'link' ? 'LINK' : ext(item.name);
-  return (
-    <span ref={box} className={'file-prev' + (prev ? ' is-doc' : '')}>
-      {image && href ? <img src={href} alt="" loading="lazy" />
-        : prev?.kind === 'img' ? <img src={prev.src} alt="" />
-        : prev?.kind === 'text' ? <span className="file-text">{prev.text}</span>
-        : prev?.kind === 'docx' ? <><span ref={doc} className="file-docx" aria-hidden="true" />{!drawn && <span className="file-type">{label}</span>}</>
-        : <span className="file-type">{label}</span>}
-    </span>
-  );
-}
 
 const ext = (name: string) => (name.match(/\.([a-z0-9]{1,5})$/i)?.[1] || 'file').toUpperCase();
 const size = (n: number) => (n >= 1048576 ? (Math.round(n / 104857.6) / 10) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
@@ -158,7 +117,7 @@ export default function Files() {
                 const href = i.url || (i.path ? urls[i.path] : undefined);
                 return (
                   <div key={i.key} className="file-card">
-                    <a href={href} target="_blank" rel="noopener noreferrer" aria-label={'Open ' + i.name}><Preview item={i} href={href} /></a>
+                    <a href={href} target="_blank" rel="noopener noreferrer" aria-label={'Open ' + i.name}><FilePreview path={i.path} url={href} name={i.name} mime={i.mime} size={i.size} label={i.kind === 'link' ? 'LINK' : ext(i.name)} /></a>
                     <div className="file-card-body">
                       <a href={href} target="_blank" rel="noopener noreferrer"><strong>{i.name}</strong></a>
                       <small><Meta parts={[i.kind === 'todo' ? 'To-do, from ' + i.by : i.kind === 'link' ? 'Shared by Embed' : 'Added by ' + i.by, i.at && day(i.at), i.size > 0 && size(i.size)]} /></small>
