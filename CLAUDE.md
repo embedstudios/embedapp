@@ -75,6 +75,15 @@ deliverables, files, team, chat replies, client access and invoices.
 - **To-dos page:** opens on "All"; tabs All, Active, Ready for you and Done
   always show their counts, and a Sort picker orders the list (newest, oldest,
   recently updated, due date, urgent first).
+- **Overview (the dashboard), Dec 2026:** greeting as the headline with one
+  plain sentence on where things stand and quick actions; tiles that each lead
+  somewhere (Waiting on you, To-dos by status, Hours this month, Paid to
+  date); two bar charts for retainers (time logged a day for 30 days, to-dos
+  finished a week for 8 weeks; pointing at a bar names it in the line above);
+  Needs you; Latest updates as a timeline; team; latest files. The to-do
+  status colours (`.s-review` amber, `.s-active` blue, `.s-done` green, in
+  that order) were checked for colour-blind separation; keep the order and
+  the text legend if they change. No `<tag>` mono labels on this page.
 - **Voice comments (web portal):** the browser's speech recognition turns
   speech into text live (`lib/dictation.ts`); after a pause the portal posts
   the words to the admin server's `POST /api/portal/tidy` with the user's
