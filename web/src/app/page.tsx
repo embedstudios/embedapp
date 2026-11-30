@@ -97,9 +97,12 @@ export default function Overview() {
     retainer ? (openTodos.length ? plural(openTodos.length, 'to-do') + (openTodos.length === 1 ? ' is' : ' are') + ' in progress' : 'No to-dos are open') + (used ? ', and ' + dur(used) + (used >= 120 ? ' are' : ' is') + ' logged this month.' : '.') : '',
     phased && !proposal ? 'You are in ' + PHASE_NAMES[p.currentPhase] + ', phase ' + (curIdx + 1) + ' of 5.' : '',
   ].filter(Boolean).join(' ');
+  /* Updates don't say which side made them, so anyone on the Embed team (or the
+     lead) reads as "Embed", like everywhere else a client sees the studio. */
+  const studio = new Set([p.leadName, ...d.team.map(t => t.name), 'Embed'].filter(Boolean).map(n => n.trim().toLowerCase()));
   const dateLine = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   const recent = [
-    ...d.uploads.slice(0, 4).map(u => ({ key: u.id, name: u.name, sub: 'Added by ' + (u.authorId === profile?.id ? 'you' : u.authorName || (u.fromClient ? 'your team' : 'Embed')), ext: (u.name.match(/\.([a-z0-9]{1,5})$/i)?.[1] || 'file').toUpperCase() })),
+    ...d.uploads.slice(0, 4).map(u => ({ key: u.id, name: u.name, sub: 'Added by ' + (!u.fromClient ? 'Embed' : u.authorId === profile?.id ? 'you' : u.authorName || 'your team'), ext: (u.name.match(/\.([a-z0-9]{1,5})$/i)?.[1] || 'file').toUpperCase() })),
     ...d.files.slice(-3).reverse().map(f => ({ key: f.id, name: f.name, sub: f.meta || 'Shared by Embed', ext: f.ext || 'LINK' })),
   ].slice(0, 4);
 
@@ -240,7 +243,7 @@ export default function Overview() {
             <ol className="timeline card">
               {d.activity.slice(0, 8).map((e, i) => (
                 <li key={e.id} style={{ animation: `up .45s var(--ease) ${200 + i * 50}ms both` }}>
-                  <span className="grow"><strong>{e.body}</strong><small><Meta parts={[e.actorName === profile?.fullName ? 'You' : e.actorName, weekday(e.createdAt) + ' ' + dayMonth(e.createdAt)]} /></small></span>
+                  <span className="grow"><strong>{e.body}</strong><small><Meta parts={[e.actorName === profile?.fullName ? 'You' : studio.has(e.actorName.trim().toLowerCase()) ? 'Embed' : e.actorName, weekday(e.createdAt) + ' ' + dayMonth(e.createdAt)]} /></small></span>
                 </li>
               ))}
               {!d.activity.length && <li className="muted">No updates yet. What the team does shows up here.</li>}
