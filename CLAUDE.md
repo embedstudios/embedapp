@@ -70,8 +70,9 @@ deliverables, files, team, chat replies, client access and invoices.
   changes), Word from its top (docx-preview), the thumbnail inside a
   PowerPoint or Excel file (jszip), first lines of text or CSV. Never a drawn
   stand-in. `project_uploads.tags` (migration 20261201000000) is set only by
-  the studio through the admin; each tag in use is a tab here, before the
-  "From Embed / From your team / From to-dos / Links" tabs.
+  the studio through the admin; each tag in use is a tab here, before
+  "From to-dos" and "Links". No automatic "From Embed" or "From your team"
+  tabs.
 - **To-dos page:** opens on "All"; tabs All, Active, Ready for you and Done
   always show their counts, and a Sort picker orders the list (newest, oldest,
   recently updated, due date, urgent first).

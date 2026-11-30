@@ -16,9 +16,11 @@ type Item = {
   key: string; kind: 'upload' | 'todo' | 'link'; name: string; mime: string; size: number; path: string | null; url: string | null;
   by: string; at: string | null; note: string; todoId?: string; upload?: Upload; tags: string[]; src: string;
 };
-/* Tabs: everything, then one per tag Embed has put on a file, then where a
-   file came from. A tab with nothing in it isn't shown. */
-const SOURCES = [['embed', 'From Embed'], ['client', 'From your team'], ['todo', 'From to-dos'], ['link', 'Links']] as const;
+/* Tabs: everything, then one per tag Embed has put on a file, then to-do
+   attachments and links (which can't be tagged). There is no automatic "From
+   Embed" tab: who shared a file is a tag the studio adds if it wants one. A
+   tab with nothing in it isn't shown. */
+const SOURCES = [['todo', 'From to-dos'], ['link', 'Links']] as const;
 
 const ext = (name: string) => (name.match(/\.([a-z0-9]{1,5})$/i)?.[1] || 'file').toUpperCase();
 const size = (n: number) => (n >= 1048576 ? (Math.round(n / 104857.6) / 10) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
