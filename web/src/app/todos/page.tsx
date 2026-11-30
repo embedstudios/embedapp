@@ -9,7 +9,7 @@ import { useDictation } from '@/lib/dictation';
 import { FilePreview } from '@/components/FilePreview';
 import { canPreview } from '@/lib/filepreview';
 import { dayMonth, msgTime } from '@/lib/format';
-import { dur, isRetainer, TODO_LABEL } from '@/lib/retainer';
+import { dur, isRetainer, studioName, TODO_LABEL } from '@/lib/retainer';
 
 const TONE: Record<Todo['status'], Tone> = { open: 'mute', progress: 'info', review: 'mint', done: 'good' };
 const FILTERS = [['all', 'All'], ['active', 'Active'], ['review', 'Ready for you'], ['done', 'Done']] as const;
@@ -110,6 +110,7 @@ function Files({ items, urls }: { items: Attachment[]; urls: Record<string, stri
 function TodoDetail({ t }: { t: Todo }) {
   const { detail, profile, refresh, toast, celebrate } = useApp();
   const d = detail!;
+  const lead = d.project.leadName;
   const [draft, setDraft] = useState('');
   const [back, setBack] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -178,7 +179,7 @@ function TodoDetail({ t }: { t: Todo }) {
   };
   return (
     <article className="card stack split-detail" style={{ gap: 16 }}>
-      <div className="section-head"><span className="eyebrow"><Meta parts={[t.ref, t.fromClient ? 'added by ' + (t.createdBy === profile?.id ? 'you' : t.byName) : 'added by Embed', msgTime(t.createdAt)]} /></span><Pill tone={TONE[t.status]}>{TODO_LABEL[t.status]}</Pill></div>
+      <div className="section-head"><span className="eyebrow"><Meta parts={[t.ref, t.fromClient ? 'added by ' + (t.createdBy === profile?.id ? 'you' : t.byName) : 'added by ' + studioName(t.byName, lead), msgTime(t.createdAt)]} /></span><Pill tone={TONE[t.status]}>{TODO_LABEL[t.status]}</Pill></div>
       <h2 style={{ fontSize: 26 }}>{t.title}</h2>
       {t.details && <p style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}><Linked text={t.details} /></p>}
       <p className="hint"><Meta parts={[t.priority === 'urgent' && 'Urgent', t.dueOn && 'Wanted by ' + dayMonth(t.dueOn), mins > 0 && dur(mins) + ' logged', working.length > 0 && working.map(e => e.personName).join(', ') + ' on it now']} /></p>
@@ -204,7 +205,7 @@ function TodoDetail({ t }: { t: Todo }) {
       <div className="stack" style={{ gap: 10 }}>
         <span className="eyebrow">Comments</span>
         {t.comments.length ? t.comments.map(c => (
-          <div key={c.id} className={'bubble' + (c.fromClient ? ' me' : '')}>{c.body && <p><Linked text={c.body} /></p>}{c.attachments.length > 0 && <Files items={c.attachments} urls={urls} />}<small><Meta parts={[!c.fromClient ? 'Embed' : c.authorId === profile?.id ? 'You' : c.authorName, msgTime(c.createdAt)]} /></small></div>
+          <div key={c.id} className={'bubble' + (c.fromClient ? ' me' : '')}>{c.body && <p><Linked text={c.body} /></p>}{c.attachments.length > 0 && <Files items={c.attachments} urls={urls} />}<small><Meta parts={[!c.fromClient ? studioName(c.authorName, lead) : c.authorId === profile?.id ? 'You' : c.authorName, msgTime(c.createdAt)]} /></small></div>
         )) : <p className="hint">No comments yet. Add details, links or questions for the team.</p>}
         <div ref={end} />
         {files.length > 0 && (

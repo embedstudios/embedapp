@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useApp } from '@/components/AppProvider';
 import { Empty, Meta, Tag } from '@/components/ui';
 import { FilePreview } from '@/components/FilePreview';
+import { studioName } from '@/lib/retainer';
 import { isImage, openUrl, removeProjectUpload, signTodoFiles, uploadProjectFile, TODO_FILE_ACCEPT, type Upload } from '@/lib/data';
 
 /* Every file on the project in one place: what anyone added to the project
@@ -37,8 +38,8 @@ export default function Files() {
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState<{ key: string; name: string; error?: string }[]>([]);
   const picker = useRef<HTMLInputElement>(null);
-  /* The studio is always "Embed" to a client, whoever on the team did it. */
-  const who = (id: string | null, name: string, fromClient: boolean) => (!fromClient ? 'Embed' : id && id === profile?.id ? 'You' : name || 'Client');
+  /* From the studio side: "Embed" for what the admin added, the person's name for what a team member added (studioName). */
+  const who = (id: string | null, name: string, fromClient: boolean) => (!fromClient ? studioName(name, d.project.leadName) : id && id === profile?.id ? 'You' : name || 'Client');
 
   const items: Item[] = [
     ...d.uploads.map(u => ({ key: 'u' + u.id, kind: 'upload' as const, name: u.name, mime: u.mime, size: u.size, path: u.path, url: null, by: who(u.authorId, u.authorName, u.fromClient), at: u.createdAt, note: '', upload: u, tags: u.tags, src: u.fromClient ? 'client' : 'embed' })),
