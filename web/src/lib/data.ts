@@ -12,7 +12,7 @@ export const PHASE_NAMES: Record<PhaseKey, string> = { research: 'Discover', str
 export type Profile = { id: string; email: string; fullName: string; title: string; currency: 'INR' | 'USD'; notify: boolean };
 export type Project = {
   id: string; name: string; subtitle: string; status: 'proposal' | 'active' | 'complete'; currentPhase: PhaseKey; progress: number;
-  phaseSummary: string; startOn: string | null; dueOn: string | null; contractInr: number | null; leadName: string;
+  phaseSummary: string; startOn: string | null; dueOn: string | null; contractInr: number | null; contractAmount: number | null; contractCurrency: string; leadName: string;
   budgetLabel: string | null; timing: string | null; subdomain: string | null; services: string[]; brief: string;
   /** 'project' (one-off, phases), 'retainer' (to-dos + timesheet) or 'both'. */
   engagement: 'project' | 'retainer' | 'both'; retainerHours: number | null;
@@ -71,7 +71,7 @@ function check<T>(r: { data: T; error: { message: string } | null }): T {
 
 export const toProject = (r: any): Project => ({
   id: r.id, name: r.name, subtitle: r.subtitle, status: r.status, currentPhase: r.current_phase, progress: r.progress,
-  phaseSummary: r.phase_summary, startOn: r.start_on, dueOn: r.due_on, contractInr: n(r.contract_inr), leadName: r.lead_name,
+  phaseSummary: r.phase_summary, startOn: r.start_on, dueOn: r.due_on, contractInr: n(r.contract_inr), contractAmount: n(r.contract_amount ?? r.contract_inr), contractCurrency: r.contract_currency || 'INR', leadName: r.lead_name,
   budgetLabel: r.budget_label, timing: r.timing, subdomain: r.subdomain, services: r.services || [], brief: r.brief || '',
   engagement: r.engagement || 'project', retainerHours: n(r.retainer_hours), website: r.website || null,
 });

@@ -31,6 +31,12 @@ export const invoiceIn = (i: { amount: number | null; currency: string; amountIn
   return { value: convert(o.amount, o.currency, cur) ?? (cur === 'INR' ? i.amountInr : 0), exact: false };
 };
 
+/** Any amount in the chosen currency: exact when it is already in it, else converted at today's rate. */
+export const amountIn = (amount: number, currency: string, cur: string) => {
+  if (currency === cur) return { value: amount, exact: true };
+  return { value: convert(amount, currency, cur) ?? 0, exact: false };
+};
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DAY = 86400000;

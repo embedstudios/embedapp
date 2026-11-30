@@ -103,6 +103,12 @@ deliverables, files, team, chat replies, client access and invoices.
   studio posted, an approval, a quote). The to-do steps in `activity`
   (started, reopened, done, signed off, sent back, added) are hidden from the
   client here; the admin still has them.
+- **Contract value:** `projects.contract_amount` + `contract_currency`
+  (migration 20261202000000), set by the studio from the admin project's
+  value. The portal shows it in its own currency and converts (marked ≈) only
+  when the person's display currency is different (`amountIn`). `contract_inr`
+  is legacy: the amount for an INR contract, null otherwise; the Expo app
+  still reads it.
 - **Voice comments (web portal):** the browser's speech recognition turns
   speech into text live (`lib/dictation.ts`); after a pause the portal posts
   the words to the admin server's `POST /api/portal/tidy` with the user's
