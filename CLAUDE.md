@@ -84,6 +84,10 @@ deliverables, files, team, chat replies, client access and invoices.
   status colours (`.s-review` amber, `.s-active` blue, `.s-done` green, in
   that order) were checked for colour-blind separation; keep the order and
   the text legend if they change. No `<tag>` mono labels on this page.
+- **Opening a file:** "Open" links go through `openUrl()` (lib/data.ts) to
+  `https://embed.design/file/<name>?p=<path>&t=<token>`, which the admin
+  server passes through from Storage, so people never see the storage
+  address. Previews and thumbnails still use the signed link directly.
 - **Voice comments (web portal):** the browser's speech recognition turns
   speech into text live (`lib/dictation.ts`); after a pause the portal posts
   the words to the admin server's `POST /api/portal/tidy` with the user's

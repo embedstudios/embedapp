@@ -247,6 +247,18 @@ export async function signTodoFiles(paths: string[]): Promise<Record<string, str
   return out;
 }
 
+/** Where "Open" sends someone for a stored file: embed.design/file/<name>,
+    which passes the file through (the admin server's api/files.mjs), not the
+    long storage address. Previews keep loading from storage. Anything that
+    isn't a signed storage link (a link Embed shared, say) is left as it is. */
+export function openUrl(url: string | null | undefined, name: string): string | undefined {
+  const m = /\/storage\/v1\/object\/sign\/todo-files\/([^?]+)\?(?:.*&)?token=([^&]+)/.exec(url || '');
+  if (!m) return url || undefined;
+  let path = m[1];
+  try { path = decodeURIComponent(m[1]); } catch {}
+  return 'https://embed.design/file/' + encodeURIComponent(name || path.split('/').pop() || 'file') + '?p=' + encodeURIComponent(path) + '&t=' + m[2];
+}
+
 /** Tidies dictated text (punctuation, obvious mis-heard words) on the studio's
     server. Never throws: on any problem the spoken text stands as it is. */
 export async function tidyDictation(text: string, context: string): Promise<string> {

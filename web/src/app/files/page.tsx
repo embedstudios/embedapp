@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useApp } from '@/components/AppProvider';
 import { Empty, Meta, Tag } from '@/components/ui';
 import { FilePreview } from '@/components/FilePreview';
-import { isImage, removeProjectUpload, signTodoFiles, uploadProjectFile, TODO_FILE_ACCEPT, type Upload } from '@/lib/data';
+import { isImage, openUrl, removeProjectUpload, signTodoFiles, uploadProjectFile, TODO_FILE_ACCEPT, type Upload } from '@/lib/data';
 
 /* Every file on the project in one place: what anyone added to the project
    itself (here, by the client or by Embed), what was attached to to-do
@@ -117,9 +117,9 @@ export default function Files() {
                 const href = i.url || (i.path ? urls[i.path] : undefined);
                 return (
                   <div key={i.key} className="file-card">
-                    <a href={href} target="_blank" rel="noopener noreferrer" aria-label={'Open ' + i.name}><FilePreview path={i.path} url={href} name={i.name} mime={i.mime} size={i.size} label={i.kind === 'link' ? 'LINK' : ext(i.name)} /></a>
+                    <a href={openUrl(href, i.name)} target="_blank" rel="noopener noreferrer" aria-label={'Open ' + i.name}><FilePreview path={i.path} url={href} name={i.name} mime={i.mime} size={i.size} label={i.kind === 'link' ? 'LINK' : ext(i.name)} /></a>
                     <div className="file-card-body">
-                      <a href={href} target="_blank" rel="noopener noreferrer"><strong>{i.name}</strong></a>
+                      <a href={openUrl(href, i.name)} target="_blank" rel="noopener noreferrer"><strong>{i.name}</strong></a>
                       <small><Meta parts={[i.kind === 'todo' ? 'To-do, from ' + i.by : i.kind === 'link' ? 'Shared by Embed' : 'Added by ' + i.by, i.at && day(i.at), i.size > 0 && size(i.size)]} /></small>
                       {i.kind === 'todo' && <small><Link href={'/todos/?id=' + i.todoId}>{i.note}</Link></small>}
                       {i.kind === 'link' && i.note && <small>{i.note}</small>}
@@ -138,14 +138,14 @@ export default function Files() {
                   <div key={i.key} className="row file-row">
                     {i.path && isImage(i.mime) && href ? <img className="file-thumb" src={href} alt="" loading="lazy" /> : <span className="attach-ext">{i.kind === 'link' ? 'LINK' : ext(i.name)}</span>}
                     <span className="grow">
-                      <a href={href} target="_blank" rel="noopener noreferrer"><strong>{i.name}</strong></a>
+                      <a href={openUrl(href, i.name)} target="_blank" rel="noopener noreferrer"><strong>{i.name}</strong></a>
                       <small><Meta parts={[i.kind === 'todo' ? 'To-do' : i.kind === 'link' ? 'Shared by Embed' : 'Added by ' + i.by, i.kind === 'todo' && 'from ' + i.by, i.at && day(i.at), i.size > 0 && size(i.size)]} /></small>
                       {i.kind === 'todo' && <small><Link href={'/todos/?id=' + i.todoId}>{i.note}</Link></small>}
                       {i.kind === 'link' && i.note && <small>{i.note}</small>}
                       {i.tags.length > 0 && <span className="file-tags">{i.tags.map(t => <button key={t} type="button" onClick={() => setKind('tag:' + t)}>{t}</button>)}</span>}
                     </span>
                     {i.upload && i.upload.authorId === profile?.id && <button type="button" className="link" disabled={busy} onClick={() => remove(i)}>Remove</button>}
-                    <a className="btn btn-sm btn-quiet" href={href} target="_blank" rel="noopener noreferrer">Open</a>
+                    <a className="btn btn-sm btn-quiet" href={openUrl(href, i.name)} target="_blank" rel="noopener noreferrer">Open</a>
                   </div>
                 );
               })}
